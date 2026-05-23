@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Frame Tool</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;900&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #1a1a24;
+    --surface3: #22222f;
+    --border: #2a2a3a;
+    --accent: #6c63ff;
+    --accent2: #ff6584;
+    --accent3: #43e97b;
+    --text: #f0f0ff;
+    --text2: #9090b0;
+    --text3: #5a5a7a;
+    --radius: 14px;
+    --radius-sm: 8px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Tajawal', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; top: -30%; right: -10%;
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, rgba(108,99,255,0.08) 0%, transparent 70%);
+    pointer-events: none; z-index: 0;
+  }
+  body::after {
+    content: '';
+    position: fixed; bottom: -20%; left: -10%;
+    width: 500px; height: 500px;
+    background: radial-gradient(circle, rgba(255,101,132,0.06) 0%, transparent 70%);
+    pointer-events: none; z-index: 0;
+  }
+
+  /* HEADER */
+  header {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(10,10,15,0.9);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 20px; height: 58px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .logo { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 700; }
+  .logo-icon {
+    width: 34px; height: 34px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 17px;
+  }
+  .stat-pill {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 20px; padding: 5px 14px;
+    display: flex; align-items: center; gap: 7px;
+    font-size: 13px; color: var(--text2);
+  }
+  .stat-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--accent3); animation: pulse 2s infinite; flex-shrink: 0;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  /* LAYOUT — desktop: sidebar right, main left */
+  .app {
+    position: relative; z-index: 1;
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    min-height: calc(100vh - 58px);
+  }
+
+  /* SIDEBAR */
+  .sidebar {
+    background: var(--surface); border-left: 1px solid var(--border);
+    padding: 20px; display: flex; flex-direction: column; gap: 16px;
+    overflow-y: auto; position: sticky; top: 58px; height: calc(100vh - 58px);
+  }
+
+  .section-label {
+    font-size: 10px; font-weight: 700; letter-spacing: 1.8px;
+    text-transform: uppercase; color: var(--text3); margin-bottom: 8px;
+  }
+
+  /* UPLOAD ZONES */
+  .upload-zone {
+    border: 1.5px dashed var(--border); border-radius: var(--radius);
+    padding: 20px 16px; text-align: center; cursor: pointer;
+    transition: all 0.2s; background: var(--surface2);
+    position: relative; overflow: hidden;
+  }
+  .upload-zone:hover, .upload-zone.drag-over {
+    border-color: var(--accent); background: rgba(108,99,255,0.08);
+  }
+  .upload-zone input[type=file] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+  }
+  .upload-icon { font-size: 26px; margin-bottom: 7px; }
+  .upload-title { font-size: 14px; font-weight: 700; margin-bottom: 3px; }
+  .upload-sub { font-size: 11px; color: var(--text2); }
+
+  /* FRAME PREVIEW */
+  .frame-preview {
+    border-radius: var(--radius); padding: 12px;
+    display: none; align-items: center; gap: 10px;
+    border: 1px solid var(--border); background: var(--surface2);
+    transition: all 0.4s;
+  }
+  .frame-preview.visible { display: flex; }
+  .frame-preview.loaded {
+    border-color: rgba(67,233,123,0.5);
+    background: rgba(67,233,123,0.07);
+    box-shadow: 0 0 18px rgba(67,233,123,0.1);
+  }
+  .frame-thumb {
+    width: 48px; height: 48px; object-fit: contain; border-radius: 6px; flex-shrink: 0;
+    background: repeating-conic-gradient(#333 0% 25%, #222 0% 50%) 0 0 / 10px 10px;
+  }
+  .frame-info { flex: 1; min-width: 0; }
+  .frame-name { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .frame-dim { font-size: 10px; color: var(--text2); margin-top: 2px; }
+  .frame-status { font-size: 11px; font-weight: 700; color: var(--accent3); margin-top: 3px; display: none; }
+  .frame-preview.loaded .frame-status { display: block; }
+  .frame-remove {
+    background: none; border: none; color: var(--text3);
+    cursor: pointer; font-size: 17px; padding: 4px 6px; border-radius: 4px;
+    transition: color 0.2s; flex-shrink: 0;
+  }
+  .frame-remove:hover { color: var(--accent2); }
+
+  /* INPUTS */
+  .input-group { display: flex; flex-direction: column; gap: 6px; }
+  .input-label { font-size: 12px; color: var(--text2); font-weight: 500; }
+
+  /* اسم ثم رقم — الاسم يسار (في RTL = يمين عرض)، الرقم بعده */
+  .input-row { display: grid; grid-template-columns: 1fr 72px; gap: 8px; }
+
+  input[type=text], input[type=number] {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); color: var(--text);
+    font-family: 'Tajawal', sans-serif; font-size: 14px;
+    padding: 10px 12px; width: 100%; transition: border-color 0.2s; outline: none;
+  }
+  input[type=text]:focus, input[type=number]:focus { border-color: var(--accent); }
+  input[type=text]::placeholder { color: var(--text3); }
+  input[type=number] { text-align: center; padding: 10px 6px; }
+
+  .naming-hint {
+    font-size: 11px; color: var(--text3);
+    background: var(--surface3); border-radius: var(--radius-sm);
+    padding: 8px 10px; line-height: 1.7; direction: ltr; text-align: left;
+  }
+  .naming-hint b { color: var(--accent); font-weight: 600; }
+
+  /* QUALITY */
+  .quality-row { display: flex; align-items: center; gap: 10px; }
+  .quality-label { font-size: 12px; color: var(--text2); font-weight: 500; white-space: nowrap; }
+  .quality-val { font-size: 13px; font-weight: 700; color: var(--accent3); min-width: 40px; text-align: center; }
+
+  input[type=range] {
+    flex: 1; -webkit-appearance: none; height: 4px;
+    background: var(--surface3); border-radius: 2px; outline: none; cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 13px; height: 13px;
+    background: var(--accent3); border-radius: 50%; cursor: pointer; transition: transform 0.1s;
+  }
+  input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.3); }
+  input[type=range].zoom-range::-webkit-slider-thumb { background: var(--accent); }
+
+  /* ACTIONS */
+  .actions { display: flex; flex-direction: column; gap: 9px; margin-top: auto; padding-top: 8px; }
+
+  .btn {
+    border: none; border-radius: var(--radius-sm); cursor: pointer;
+    font-family: 'Tajawal', sans-serif; font-size: 14px; font-weight: 700;
+    padding: 13px 20px; transition: all 0.2s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .btn-primary { background: linear-gradient(135deg, var(--accent), #8b83ff); color: #fff; }
+  .btn-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(108,99,255,0.4); }
+  .btn-secondary { background: var(--surface2); border: 1px solid var(--border); color: var(--text); }
+  .btn-secondary:hover:not(:disabled) { border-color: var(--accent); background: rgba(108,99,255,0.08); }
+
+  /* PROGRESS */
+  .progress-wrap { display: none; flex-direction: column; gap: 7px; }
+  .progress-wrap.visible { display: flex; }
+  .progress-bar-bg { background: var(--surface3); border-radius: 20px; height: 6px; overflow: hidden; }
+  .progress-bar-fill {
+    height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent3));
+    border-radius: 20px; width: 0%; transition: width 0.3s;
+  }
+  .progress-text { font-size: 12px; color: var(--text2); text-align: center; }
+
+  .divider { height: 1px; background: var(--border); }
+
+  /* MAIN */
+  .main { padding: 24px; display: flex; flex-direction: column; gap: 20px; }
+
+  .empty-state {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 14px; color: var(--text3); text-align: center; padding: 40px 20px;
+    min-height: 300px;
+  }
+  .empty-icon { font-size: 60px; opacity: 0.35; }
+  .empty-title { font-size: 19px; font-weight: 700; color: var(--text2); }
+  .empty-sub { font-size: 13px; line-height: 1.7; max-width: 300px; }
+
+  .top-bar { display: flex; align-items: center; gap: 10px; }
+  .top-title { font-size: 15px; font-weight: 700; }
+  .top-count {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 20px; padding: 3px 10px; font-size: 12px; color: var(--text2);
+  }
+
+  /* GRID */
+  .images-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 14px;
+  }
+
+  /* CARD */
+  .img-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden;
+    transition: all 0.2s; animation: fadeUp 0.3s ease both;
+  }
+  .img-card:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: 0 8px 28px rgba(108,99,255,0.15); }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
+
+  .card-preview {
+    position: relative; aspect-ratio: 1;
+    background: repeating-conic-gradient(#1a1a24 0% 25%, #111118 0% 50%) 0 0 / 16px 16px;
+    cursor: grab; overflow: hidden;
+  }
+  .card-preview:active { cursor: grabbing; }
+  .card-canvas { width: 100%; height: 100%; display: block; }
+
+  .drag-hint {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; transition: opacity 0.2s; pointer-events: none;
+    background: rgba(0,0,0,0.35); color: #fff; font-size: 12px; gap: 5px;
+  }
+  .card-preview:hover .drag-hint { opacity: 1; }
+
+  .card-controls { padding: 10px 11px; display: flex; flex-direction: column; gap: 7px; }
+  .card-name { font-size: 11px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .zoom-row { display: flex; align-items: center; gap: 7px; }
+  .zoom-label { font-size: 10px; color: var(--text3); white-space: nowrap; }
+  .zoom-val { font-size: 10px; color: var(--text2); min-width: 30px; text-align: center; }
+
+  .card-footer { display: flex; gap: 6px; }
+  .btn-card {
+    flex: 1; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 7px; color: var(--text2); font-family: 'Tajawal', sans-serif;
+    font-size: 12px; padding: 7px 4px; cursor: pointer; transition: all 0.15s;
+    display: flex; align-items: center; justify-content: center; gap: 4px;
+  }
+  .btn-card:hover { border-color: var(--accent); color: var(--text); }
+  .btn-card.download { background: rgba(67,233,123,0.08); border-color: rgba(67,233,123,0.3); color: var(--accent3); }
+  .btn-card.download:hover { background: rgba(67,233,123,0.18); }
+  .btn-card.remove:hover { border-color: var(--accent2); color: var(--accent2); }
+
+  .status-badge {
+    position: absolute; top: 7px; left: 7px;
+    border-radius: 20px; padding: 3px 8px;
+    font-size: 10px; font-weight: 700; letter-spacing: 0.3px;
+  }
+  .status-ready { background: rgba(67,233,123,0.2); color: var(--accent3); border: 1px solid rgba(67,233,123,0.3); }
+  .status-no-frame { background: rgba(255,101,132,0.12); color: var(--accent2); border: 1px solid rgba(255,101,132,0.2); }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+  /* TOAST */
+  .toast-container {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    z-index: 999; display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+    width: max-content; max-width: 90vw;
+  }
+  .toast {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 10px 16px; font-size: 13px;
+    pointer-events: none; display: flex; align-items: center; gap: 8px;
+    animation: toastIn 0.3s ease, toastOut 0.3s ease 2.7s forwards;
+  }
+  .toast.success { border-color: rgba(67,233,123,0.4); color: var(--accent3); }
+  .toast.error { border-color: rgba(255,101,132,0.4); color: var(--accent2); }
+  @keyframes toastIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes toastOut { from{opacity:1} to{opacity:0} }
+
+  /* SUCCESS OVERLAY */
+  .success-overlay {
+    display: none; position: fixed; inset: 0; z-index: 500;
+    background: rgba(0,0,0,0.82); backdrop-filter: blur(14px);
+    align-items: center; justify-content: center;
+  }
+  .success-overlay.visible { display: flex; }
+  .success-box {
+    background: var(--surface); border: 1px solid rgba(67,233,123,0.4);
+    border-radius: 22px; padding: 44px 52px; text-align: center;
+    animation: successPop 0.45s cubic-bezier(0.34,1.56,0.64,1) both;
+    box-shadow: 0 0 60px rgba(67,233,123,0.15);
+    max-width: 340px; width: 90%;
+  }
+  @keyframes successPop { from{opacity:0;transform:scale(0.6)} to{opacity:1;transform:scale(1)} }
+  .success-emoji { font-size: 68px; display: block; animation: successBounce 0.5s ease 0.25s both; }
+  @keyframes successBounce { 0%{transform:scale(0)} 60%{transform:scale(1.2)} 100%{transform:scale(1)} }
+  .success-title { font-size: 24px; font-weight: 900; color: var(--accent3); margin: 16px 0 8px; }
+  .success-sub { font-size: 14px; color: var(--text2); line-height: 1.7; }
+  .success-close {
+    margin-top: 24px; background: linear-gradient(135deg, var(--accent3), #2ecc71);
+    color: #000; font-weight: 800; font-size: 14px;
+    border: none; border-radius: 11px; padding: 13px 36px;
+    cursor: pointer; font-family: 'Tajawal', sans-serif; transition: transform 0.15s;
+    display: inline-block;
+  }
+  .success-close:hover { transform: scale(1.04); }
+
+  /* ── MOBILE ── */
+  @media (max-width: 700px) {
+    .app {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto 1fr;
+    }
+    .sidebar {
+      position: static; height: auto;
+      border-left: none; border-bottom: 1px solid var(--border);
+      padding: 16px;
+    }
+    .main { padding: 16px; }
+    .images-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+    .success-box { padding: 36px 28px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🖼</div>
+    Frame Tool
+  </div>
+  <div class="stat-pill">
+    <div class="stat-dot"></div>
+    <span id="headerCount">لا توجد صور</span>
+  </div>
+</header>
+
+<div class="app">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+
+    <!-- Frame -->
+    <div>
+      <div class="section-label">الفريم</div>
+      <div class="upload-zone" id="frameZone">
+        <input type="file" accept="image/png" id="frameInput">
+        <div class="upload-icon">🖼️</div>
+        <div class="upload-title">ارفع الفريم</div>
+        <div class="upload-sub">PNG شفاف فقط</div>
+      </div>
+      <div class="frame-preview" id="framePreview">
+        <img class="frame-thumb" id="frameThumb" alt="">
+        <div class="frame-info">
+          <div class="frame-name" id="frameName">—</div>
+          <div class="frame-dim" id="frameDim">—</div>
+          <div class="frame-status">✅ تم رفع الفريم</div>
+        </div>
+        <button class="frame-remove" id="frameRemove" title="حذف الفريم">✕</button>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Images -->
+    <div>
+      <div class="section-label">الصور</div>
+      <div class="upload-zone" id="imagesZone">
+        <input type="file" accept="image/jpeg,image/jpg,image/png,image/webp" multiple id="imagesInput">
+        <div class="upload-icon">📸</div>
+        <div class="upload-title">ارفع الصور</div>
+        <div class="upload-sub">JPG / PNG / WebP — بدون حد</div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Naming -->
+    <div>
+      <div class="section-label">التسمية</div>
+      <div class="input-group">
+        <div class="input-label">اسم الملف + رقم البداية</div>
+        <div class="input-row">
+          <input type="text" id="nameInput" placeholder="مثال: photo">
+          <input type="number" id="startNum" value="1" min="1" max="9999" title="رقم البداية">
+        </div>
+      </div>
+      <div class="naming-hint">
+        باسم → <b>photo_001.jpg</b><br>
+        بدون اسم → <b>20250523_143022.jpg</b>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Quality -->
+    <div>
+      <div class="section-label">الجودة</div>
+      <div class="quality-row">
+        <span class="quality-label">جودة التصدير</span>
+        <input type="range" id="qualitySlider" min="1" max="100" value="100">
+        <span class="quality-val" id="qualityVal">100%</span>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Progress -->
+    <div class="progress-wrap" id="progressWrap">
+      <div class="progress-bar-bg">
+        <div class="progress-bar-fill" id="progressFill"></div>
+      </div>
+      <div class="progress-text" id="progressText">جاري التحميل...</div>
+    </div>
+
+    <!-- Actions -->
+    <div class="actions">
+      <button class="btn btn-primary" id="applyAllBtn" disabled>✨ تطبيق على الكل</button>
+      <button class="btn btn-secondary" id="downloadAllBtn" disabled>⬇️ تحميل الكل</button>
+    </div>
+
+  </div>
+
+  <!-- MAIN -->
+  <div class="main" id="mainArea">
+    <div class="empty-state" id="emptyState">
+      <div class="empty-icon">🖼️</div>
+      <div class="empty-title">ابدأ برفع الصور</div>
+      <div class="empty-sub">ارفع الفريم PNG أولاً ثم اختر صورك وشاهد النتيجة مباشرة</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Toast -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- Success -->
+<div class="success-overlay" id="successOverlay">
+  <div class="success-box">
+    <span class="success-emoji">🎉</span>
+    <div class="success-title">تم الانتهاء!</div>
+    <div class="success-sub" id="successSub">تم تحميل جميع الصور بنجاح ✨</div>
+    <button class="success-close" id="successClose">ممتاز 👍</button>
+  </div>
+</div>
+
+<script>
+// ── SOUND ──────────────────────────────────────────────────────────
+function playSuccessSound() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [523.25, 659.25, 783.99, 1046.50].forEach((freq, i) => {
+      const osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.type = 'sine'; osc.frequency.value = freq;
+      const t = ctx.currentTime + i * 0.13;
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(0.18, t + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+      osc.start(t); osc.stop(t + 0.4);
+    });
+  } catch(e) {}
+}
+
+// ── STATE ──────────────────────────────────────────────────────────
+const state = { frame: null, images: [], nextId: 0 };
+
+// ── REFS ───────────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+const frameZone      = $('frameZone');
+const frameInput     = $('frameInput');
+const framePreview   = $('framePreview');
+const frameThumb     = $('frameThumb');
+const frameName      = $('frameName');
+const frameDim       = $('frameDim');
+const frameRemove    = $('frameRemove');
+const imagesZone     = $('imagesZone');
+const imagesInput    = $('imagesInput');
+const nameInput      = $('nameInput');
+const startNum       = $('startNum');
+const qualitySlider  = $('qualitySlider');
+const qualityVal     = $('qualityVal');
+const applyAllBtn    = $('applyAllBtn');
+const downloadAllBtn = $('downloadAllBtn');
+const progressWrap   = $('progressWrap');
+const progressFill   = $('progressFill');
+const progressText   = $('progressText');
+const mainArea       = $('mainArea');
+const emptyState     = $('emptyState');
+const headerCount    = $('headerCount');
+const successOverlay = $('successOverlay');
+const successSub     = $('successSub');
+const successClose   = $('successClose');
+
+// ── QUALITY ────────────────────────────────────────────────────────
+qualitySlider.addEventListener('input', () => {
+  qualityVal.textContent = qualitySlider.value + '%';
+});
+
+// ── TOAST ──────────────────────────────────────────────────────────
+function toast(msg, type = 'success') {
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = (type === 'success' ? '✅ ' : '❌ ') + msg;
+  $('toastContainer').appendChild(el);
+  setTimeout(() => el.remove(), 3100);
+}
+
+// ── LOAD IMAGE ─────────────────────────────────────────────────────
+function loadImg(src) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => res(img);
+    img.onerror = rej;
+    img.src = src;
+  });
+}
+
+// ── FRAME ──────────────────────────────────────────────────────────
+async function loadFrame(file) {
+  if (!file.type.includes('png')) { toast('الفريم يجب أن يكون PNG', 'error'); return; }
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await loadImg(url);
+    state.frame = { img, name: file.name, w: img.naturalWidth, h: img.naturalHeight };
+    frameThumb.src = url;
+    frameName.textContent = file.name;
+    frameDim.textContent = img.naturalWidth + ' × ' + img.naturalHeight + 'px';
+    framePreview.classList.add('visible');
+    requestAnimationFrame(() => framePreview.classList.add('loaded'));
+    frameZone.style.display = 'none';
+    rerenderAll();
+  } catch { toast('خطأ في تحميل الفريم', 'error'); }
+}
+
+frameInput.addEventListener('change', e => { if (e.target.files[0]) loadFrame(e.target.files[0]); });
+frameRemove.addEventListener('click', () => {
+  state.frame = null;
+  framePreview.classList.remove('visible', 'loaded');
+  frameZone.style.display = '';
+  frameInput.value = '';
+  rerenderAll();
+});
+setupDrop(frameZone, files => {
+  const f = [...files].find(f => f.type === 'image/png');
+  if (f) loadFrame(f);
+});
+
+// ── IMAGES ─────────────────────────────────────────────────────────
+imagesInput.addEventListener('change', e => addImages([...e.target.files]));
+setupDrop(imagesZone, files => addImages([...files].filter(f => f.type.match(/image\/(jpeg|jpg|png|webp)/))));
+
+async function addImages(files) {
+  if (!files.length) return;
+  for (const file of files) {
+    try {
+      const url = URL.createObjectURL(file);
+      const img = await loadImg(url);
+      const entry = { id: state.nextId++, file, name: file.name, img, url, offsetX: 0, offsetY: 0, scale: 1 };
+      state.images.push(entry);
+      createCard(entry);
+    } catch { toast('فشل تحميل ' + file.name, 'error'); }
+  }
+  imagesInput.value = '';
+  updateUI();
+}
+
+// ── CARD ───────────────────────────────────────────────────────────
+function createCard(entry) {
+  emptyState.style.display = 'none';
+
+  if (!$('imagesGrid')) {
+    const topBar = document.createElement('div');
+    topBar.className = 'top-bar';
+    topBar.id = 'imagesTopBar';
+    topBar.innerHTML = '<div class="top-title">الصور</div><div class="top-count" id="imgCount">0 صورة</div>';
+    const grid = document.createElement('div');
+    grid.className = 'images-grid'; grid.id = 'imagesGrid';
+    mainArea.appendChild(topBar); mainArea.appendChild(grid);
+  }
+
+  const grid = $('imagesGrid');
+  const delay = (state.images.length - 1) * 35;
+  const card = document.createElement('div');
+  card.className = 'img-card'; card.id = 'card-' + entry.id;
+  card.style.animationDelay = delay + 'ms';
+  card.innerHTML =
+    '<div class="card-preview" id="prev-' + entry.id + '">' +
+      '<canvas class="card-canvas" id="canvas-' + entry.id + '"></canvas>' +
+      '<div class="drag-hint">↔ اسحب لتحريك</div>' +
+      '<div class="status-badge status-no-frame" id="badge-' + entry.id + '">بدون فريم</div>' +
+    '</div>' +
+    '<div class="card-controls">' +
+      '<div class="card-name">' + entry.name + '</div>' +
+      '<div class="zoom-row">' +
+        '<div class="zoom-label">تكبير</div>' +
+        '<input type="range" class="zoom-range" min="50" max="300" value="100" id="zoom-' + entry.id + '" step="1">' +
+        '<div class="zoom-val" id="zval-' + entry.id + '">100%</div>' +
+      '</div>' +
+      '<div class="card-footer">' +
+        '<button class="btn-card download" id="dl-' + entry.id + '">⬇ تحميل</button>' +
+        '<button class="btn-card remove" id="rm-' + entry.id + '">🗑 حذف</button>' +
+      '</div>' +
+    '</div>';
+
+  grid.appendChild(card);
+  renderCard(entry);
+
+  $('zoom-' + entry.id).addEventListener('input', function() {
+    entry.scale = parseFloat(this.value) / 100;
+    $('zval-' + entry.id).textContent = this.value + '%';
+    renderCard(entry);
+  });
+
+  setupPan(entry);
+  $('dl-' + entry.id).addEventListener('click', () => downloadCard(entry));
+  $('rm-' + entry.id).addEventListener('click', () => removeCard(entry));
+}
+
+// ── RENDER ─────────────────────────────────────────────────────────
+function renderCard(entry) {
+  const canvas = $('canvas-' + entry.id);
+  const badge  = $('badge-' + entry.id);
+  if (!canvas) return;
+  const S = 400;
+  canvas.width = S; canvas.height = S;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, S, S);
+  const img = entry.img;
+  const base = Math.max(S / img.naturalWidth, S / img.naturalHeight);
+  const sc = base * entry.scale;
+  const dw = img.naturalWidth * sc, dh = img.naturalHeight * sc;
+  const x = (S - dw) / 2 + entry.offsetX;
+  const y = (S - dh) / 2 + entry.offsetY;
+  ctx.drawImage(img, x, y, dw, dh);
+  if (state.frame) {
+    ctx.drawImage(state.frame.img, 0, 0, S, S);
+    badge.textContent = 'جاهز'; badge.className = 'status-badge status-ready';
+  } else {
+    badge.textContent = 'بدون فريم'; badge.className = 'status-badge status-no-frame';
+  }
+}
+
+// ── PAN ────────────────────────────────────────────────────────────
+function setupPan(entry) {
+  const el = $('prev-' + entry.id);
+  let drag = false, sx, sy, sox, soy;
+  el.addEventListener('mousedown', e => {
+    drag = true; sx = e.clientX; sy = e.clientY;
+    sox = entry.offsetX; soy = entry.offsetY; e.preventDefault();
+  });
+  window.addEventListener('mousemove', e => {
+    if (!drag) return;
+    entry.offsetX = sox + e.clientX - sx;
+    entry.offsetY = soy + e.clientY - sy;
+    renderCard(entry);
+  });
+  window.addEventListener('mouseup', () => { drag = false; });
+  el.addEventListener('touchstart', e => {
+    drag = true; sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+    sox = entry.offsetX; soy = entry.offsetY;
+  }, { passive: true });
+  el.addEventListener('touchmove', e => {
+    if (!drag) return;
+    entry.offsetX = sox + e.touches[0].clientX - sx;
+    entry.offsetY = soy + e.touches[0].clientY - sy;
+    renderCard(entry);
+  }, { passive: true });
+  el.addEventListener('touchend', () => { drag = false; });
+}
+
+// ── EXPORT HI-RES ─────────────────────────────────────────────────
+function exportHiRes(entry) {
+  const W = state.frame ? state.frame.w : entry.img.naturalWidth;
+  const H = state.frame ? state.frame.h : entry.img.naturalHeight;
+  const canvas = document.createElement('canvas');
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  const ratio = W / 400;
+  const img = entry.img;
+  const base = Math.max(W / img.naturalWidth, H / img.naturalHeight);
+  const sc = base * entry.scale;
+  const dw = img.naturalWidth * sc, dh = img.naturalHeight * sc;
+  const x = (W - dw) / 2 + entry.offsetX * ratio;
+  const y = (H - dh) / 2 + entry.offsetY * ratio;
+  ctx.drawImage(img, x, y, dw, dh);
+  if (state.frame) ctx.drawImage(state.frame.img, 0, 0, W, H);
+  return canvas;
+}
+
+// ── NAMING ─────────────────────────────────────────────────────────
+function getFileName(i) {
+  const base = nameInput.value.trim();
+  const num  = (parseInt(startNum.value) || 1) + i;
+  const n    = String(num).padStart(3, '0');
+  if (base) return base + '_' + n + '.jpg';
+  const d = new Date(), p = v => String(v).padStart(2,'0');
+  return d.getFullYear() + p(d.getMonth()+1) + p(d.getDate()) +
+    '_' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) +
+    '_' + p(i) + '.jpg';
+}
+
+function getQ() { return parseInt(qualitySlider.value) / 100; }
+
+// ── DOWNLOAD SINGLE ────────────────────────────────────────────────
+function downloadCard(entry) {
+  const idx = state.images.indexOf(entry);
+  exportHiRes(entry).toBlob(blob => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = getFileName(idx);
+    a.click();
+    setTimeout(() => { playSuccessSound(); showSuccess(1); }, 300);
+  }, 'image/jpeg', getQ());
+}
+
+// ── APPLY ALL ──────────────────────────────────────────────────────
+applyAllBtn.addEventListener('click', () => {
+  if (!state.frame) { toast('ارفع فريم أولاً', 'error'); return; }
+  state.images.forEach(renderCard);
+  toast('تم تطبيق الفريم على ' + state.images.length + ' صورة');
+});
+
+// ── DOWNLOAD ALL (sequential) ──────────────────────────────────────
+downloadAllBtn.addEventListener('click', async () => {
+  if (!state.images.length) return;
+  progressWrap.classList.add('visible');
+  progressFill.style.width = '0%';
+  downloadAllBtn.disabled = true;
+  const total = state.images.length;
+
+  for (let i = 0; i < total; i++) {
+    progressText.textContent = 'جاري تحميل ' + (i+1) + ' من ' + total + '...';
+    progressFill.style.width = Math.round((i / total) * 100) + '%';
+    await new Promise(res => {
+      exportHiRes(state.images[i]).toBlob(blob => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = getFileName(i);
+        a.click();
+        setTimeout(res, 450);
+      }, 'image/jpeg', getQ());
+    });
+  }
+
+  progressFill.style.width = '100%';
+  progressText.textContent = 'اكتمل ✓';
+  await new Promise(r => setTimeout(r, 600));
+  progressWrap.classList.remove('visible');
+  downloadAllBtn.disabled = false;
+  playSuccessSound();
+  showSuccess(total);
+});
+
+// ── SUCCESS ────────────────────────────────────────────────────────
+function showSuccess(count) {
+  successSub.textContent = count === 1
+    ? 'تم تحميل الصورة بجودة عالية ✨'
+    : 'تم تحميل ' + count + ' صورة بجودة عالية ✨';
+  successOverlay.classList.add('visible');
+}
+successClose.addEventListener('click', () => successOverlay.classList.remove('visible'));
+
+// ── REMOVE ─────────────────────────────────────────────────────────
+function removeCard(entry) {
+  state.images = state.images.filter(e => e.id !== entry.id);
+  const card = $('card-' + entry.id);
+  if (card) {
+    card.style.transition = 'all 0.2s';
+    card.style.opacity = '0'; card.style.transform = 'scale(0.88)';
+    setTimeout(() => card.remove(), 200);
+  }
+  if (!state.images.length) {
+    emptyState.style.display = '';
+    const tb = $('imagesTopBar'), gr = $('imagesGrid');
+    if (tb) tb.remove(); if (gr) gr.remove();
+  }
+  updateUI();
+}
+
+function rerenderAll() { state.images.forEach(renderCard); }
+
+function updateUI() {
+  const n = state.images.length, has = n > 0;
+  applyAllBtn.disabled = !has;
+  downloadAllBtn.disabled = !has;
+  headerCount.textContent = has ? n + ' صورة' : 'لا توجد صور';
+  const c = $('imgCount'); if (c) c.textContent = n + ' صورة';
+}
+
+// ── DROP HELPER ────────────────────────────────────────────────────
+function setupDrop(zone, cb) {
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+  zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('drag-over'); cb(e.dataTransfer.files); });
+}
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => {
+  e.preventDefault();
+  const files = [...e.dataTransfer.files];
+  const pngs = files.filter(f => f.type === 'image/png');
+  const imgs = files.filter(f => f.type.match(/image\/(jpeg|jpg|webp)/));
+  if (pngs.length && !state.frame) loadFrame(pngs[0]);
+  if (imgs.length) addImages(imgs);
+});
+</script>
+</body>
+</html>
